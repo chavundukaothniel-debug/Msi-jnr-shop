@@ -1,0 +1,58 @@
+name: Build Mai Jnr Shop APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -o -q Mai-jnr-updated.zip
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies
+        working-directory: Mai-jnr-main
+        run: npm install --no-audit --no-fund --legacy-peer-deps
+
+      - name: Build web app
+        working-directory: Mai-jnr-main
+        run: npm run build
+
+      - name: Add Android platform
+        working-directory: Mai-jnr-main
+        run: |
+          if [ ! -d android ]; then npx cap add android; fi
+
+      - name: Launcher icons
+        working-directory: Mai-jnr-main
+        run: node scripts/prepare-android.mjs
+
+      - name: Sync web assets
+        working-directory: Mai-jnr-main
+        run: npx cap sync android
+
+      - name: Build debug APK
+        working-directory: Mai-jnr-main/android
+        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - name: Rename APK
+        working-directory: Mai-jnr-main
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk mai-jnr-shop.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mai-jnr-shop-apk
+          path: Mai-jnr-main/mai-jnr-shop.apk
